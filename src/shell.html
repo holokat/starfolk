@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Starfolk: low-poly space character generator</title>
+<style>
+:root{color-scheme:dark;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--bg:#0d121f;--panel:#111826;--raise:#172031;--line:#263142;--line2:#36445a;--text:#ebeef4;--muted:#aab3c1;--accent:#f0a878;--accent-bg:#3a2a22;--accent-line:#7a5038;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased}
+*{box-sizing:border-box}body{margin:0}
+main{height:100svh;min-height:520px;display:grid;grid-template-columns:292px minmax(0,1fr) 340px;grid-template-rows:auto minmax(0,1fr);grid-template-areas:"top top top" "char stage fit"}
+button,select,input{font:inherit;color:inherit}
+button,select{appearance:none;background:var(--raise);border:1px solid var(--line2);border-radius:7px;font-size:13px;line-height:1.15;padding:8px 11px;min-height:36px;cursor:pointer}
+select{appearance:auto;padding-right:6px}option,optgroup{background:#141c28;color:#edf0f4}
+button:hover,select:hover{border-color:#6f7c8f}button:disabled{opacity:.45;cursor:default}button:disabled:hover{border-color:var(--line2)}
+button:focus-visible,select:focus-visible,canvas:focus-visible{outline:2px solid var(--accent);outline-offset:1px}canvas:focus:not(:focus-visible){outline:none}
+button[aria-pressed=true]{color:#ffd9bf;background:var(--accent-bg);border-color:var(--accent-line)}
+svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+.top{grid-area:top;display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:1px solid var(--line);background:var(--panel)}
+.top h1{font-size:17px;font-weight:600;letter-spacing:-.02em;margin:0;flex:1;white-space:nowrap}
+.gen{display:flex;align-items:center;gap:6px}
+.icon{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.gen .primary{background:var(--accent);color:#22140c;border-color:var(--accent);font-weight:640;padding:8px 18px;min-height:38px}
+.gen .primary:hover{background:#f7bb92;border-color:#f7bb92}
+.seed{display:flex;align-items:center;border:1px solid var(--line2);border-radius:7px;background:var(--bg);height:38px;padding-left:10px}
+.seed label{font-size:12px;color:var(--muted)}
+.seed input{width:96px;background:transparent;border:0;padding:0 10px;font-size:13px;font-variant-numeric:tabular-nums;height:100%}
+.seed input:focus{outline:none}.seed:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+.views{display:flex;gap:6px;flex:1;justify-content:flex-end;align-items:center}
+
+aside{min-height:0;overflow-y:auto;background:var(--panel);scrollbar-width:thin;scrollbar-color:#36445a transparent}
+#character{grid-area:char;border-right:1px solid var(--line)}#outfit{grid-area:fit;border-left:1px solid var(--line)}
+section.group{padding:14px 16px;border-bottom:1px solid var(--line)}
+.group-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;min-height:28px}
+.group-head h2{font-size:13px;font-weight:600;margin:0;color:#dde2ea}
+.lock{width:28px;height:28px;min-height:0;padding:0;border-color:transparent;background:transparent;color:#8a95a5;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.lock:hover{color:var(--text);border-color:var(--line2)}
+.lock[aria-pressed=true]{color:var(--accent);background:var(--accent-bg);border-color:var(--accent-line)}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:3px}
+.seg button{border-color:transparent;background:transparent;min-height:30px;padding:5px 4px;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--raise);border-color:var(--line2);color:var(--text)}
+#character .seg+.seg{margin-top:6px}
+.look select{width:100%}
+.swatches{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
+.swatches button{aspect-ratio:1;min-height:0;padding:0;border-radius:50%;border:2px solid transparent;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+.swatches button:hover{border-color:#6f7c8f}
+.swatches button[aria-pressed=true]{border-color:#fff}
+.chips{display:grid;grid-template-columns:repeat(2,1fr);gap:5px}
+.chips button{text-align:left;min-height:34px;padding:7px 10px}
+
+.fit-head{position:sticky;top:0;z-index:1;background:var(--panel);display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 16px 12px;border-bottom:1px solid var(--line)}
+.fit-head h2{font-size:15px;font-weight:600;margin:0}.fit-head output{font-size:13px;color:var(--muted);margin-left:8px;font-weight:400}
+.fit-head button{font-size:12px;min-height:30px;padding:5px 10px}
+.slot{display:grid;grid-template-columns:minmax(0,1fr) 28px;align-items:center;gap:6px;padding:10px 16px;border-bottom:1px solid var(--line)}
+.slot label{grid-column:1/-1;font-size:12px;color:var(--muted)}
+.slot select{width:100%;min-width:0}
+.slot.empty select{color:#97a1af}
+.roles{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
+.roles:empty{display:none}
+.role{position:relative;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:3px 10px 3px 3px;cursor:pointer}
+.role:hover{border-color:var(--line2);color:var(--text)}
+.role span{width:18px;height:18px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+.role input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;padding:0;border:0}
+.role:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+
+.stage{grid-area:stage;position:relative;min-height:0;overflow:hidden}
+canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+.stage>p{position:absolute;top:50%;left:10%;width:80%;text-align:center;font-size:15px;margin:0}
+.dock{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:5px;background:rgba(17,24,38,.94);border:1px solid var(--line2);border-radius:10px;max-width:calc(100% - 24px);overflow-x:auto;scrollbar-width:none}
+.dock button{border-color:transparent;background:transparent;white-space:nowrap;min-height:32px;padding:6px 11px}
+.dock button[aria-pressed=true]{background:var(--accent-bg);border-color:var(--accent-line)}
+.dock select{min-height:32px;max-width:160px;background:var(--bg)}
+.dock .sep{width:1px;align-self:stretch;background:var(--line2);margin:3px 4px;flex:none}
+#motion-chips{display:flex;gap:4px}
+.hud{position:absolute;top:12px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;pointer-events:none;font-size:12px;color:var(--muted)}
+.hud .who{font-size:14px;color:var(--text);font-weight:560}
+.hud .keys{text-align:right;line-height:1.8}.hud kbd{font:inherit;color:var(--text);font-weight:600;border:1px solid var(--line2);border-radius:4px;padding:0 5px;background:rgba(17,24,38,.85)}
+.state{color:#ffd2b3;font-size:13px;padding:0 8px;white-space:nowrap}
+.touch{display:none}
+.tabs{display:none}
+
+@media (max-width:1180px){main{grid-template-columns:256px minmax(0,1fr) 300px}.top h1{font-size:15px}.hud .keys{display:none}}
+@media (max-width:900px){
+  main{height:auto;min-height:100svh;grid-template-columns:1fr;grid-template-rows:auto 60svh auto auto;grid-template-areas:"top" "stage" "tabs" "panel"}
+  .top{flex-wrap:wrap;padding:8px 12px;gap:8px}.top h1{flex-basis:100%}.views{flex:1}
+  .tabs{grid-area:tabs;display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:3}
+  #character,#outfit{grid-area:panel;border:0;overflow:visible}aside[data-off]{display:none}
+  .dock{bottom:8px}#motion-chips button:nth-child(n+4){display:none}.dock select{max-width:118px}.dock .state,.dock .end{display:none}
+}
+@media (pointer:coarse){.touch{display:flex;position:absolute;bottom:62px;left:10px;right:10px;justify-content:space-between;align-items:end;pointer-events:none}.touch>div{pointer-events:auto}.touch button{touch-action:none;user-select:none;min-width:40px;background:#18202d}.touch .direction{display:grid;grid-template-columns:repeat(3,40px);gap:2px}.direction button:first-child{grid-column:2}.direction button:nth-child(2){grid-column:1}.hud .keys{display:none}}
+</style></head><body><main>
+<header class="top"><h1>Starfolk</h1>
+<div class="gen">
+<button type="button" id="undo" class="icon" aria-label="Previous character" title="Previous character" disabled><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Back</button>
+<button type="button" id="generate" class="primary icon"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.1" fill="currentColor"/><circle cx="12" cy="12" r="1.1" fill="currentColor"/></svg>Generate</button>
+<div class="seed"><label for="seed">Seed</label><input id="seed" inputmode="numeric" autocomplete="off" spellcheck="false" value=""></div>
+</div>
+<div class="views"><div class="seg" role="group" aria-label="Camera"><button type="button" id="view-full" aria-pressed="true">Full body</button><button type="button" id="portrait" aria-pressed="false">Head</button></div><button id="reset" type="button">Reset view</button></div>
+</header>
+
+<nav class="tabs" aria-label="Panels"><button type="button" data-tab="character" aria-pressed="true">Character</button><button type="button" data-tab="outfit" aria-pressed="false">Outfit</button></nav>
+
+<aside id="character" aria-label="Character">
+<section class="group look"><div class="group-head"><h2 id="look-title">Look</h2></div>
+<select id="look" aria-labelledby="look-title"><option value="">Any look</option></select></section>
+<section class="group"><div class="group-head"><h2>Body</h2><button type="button" class="lock" data-lock="body" aria-pressed="false" aria-label="Keep body when generating" title="Keep when generating"></button></div>
+<div class="seg" role="group" aria-label="Body type"><button type="button" data-family="female" aria-pressed="true">Female</button><button type="button" data-family="male" aria-pressed="false">Male</button></div>
+<div class="seg body-choices" role="group" aria-label="Build"><button type="button" data-body="0" aria-pressed="false">Slender</button><button type="button" data-body="1" aria-pressed="true">Medium</button><button type="button" data-body="2" aria-pressed="false">Broad</button><button type="button" data-body="-1" aria-pressed="false">All three</button></div></section>
+<section class="group"><div class="group-head"><h2>Skin</h2><button type="button" class="lock" data-lock="skin" aria-pressed="false" aria-label="Keep skin when generating" title="Keep when generating"></button></div>
+<div class="swatches" id="skin" role="group" aria-label="Skin tone"></div></section>
+<section class="group"><div class="group-head"><h2>Hair</h2><button type="button" class="lock" data-lock="hair" aria-pressed="false" aria-label="Keep hairstyle when generating" title="Keep when generating"></button></div>
+<div class="chips" id="hair" role="group" aria-label="Hairstyle"></div></section>
+<section class="group"><div class="group-head"><h2>Hair colour</h2><button type="button" class="lock" data-lock="hairColor" aria-pressed="false" aria-label="Keep hair colour when generating" title="Keep when generating"></button></div>
+<div class="swatches" id="hair-color" role="group" aria-label="Hair colour"></div></section>
+</aside>
+
+<div class="stage"><canvas id="world" tabindex="0" aria-label="3D character view. Use WASD to move, Shift to run, Space to jump and C to crouch. Drag to orbit and scroll to zoom."></canvas>
+<div class="hud" aria-hidden="true"><div class="who" id="who"></div><div class="keys"><kbd>W A S D</kbd> move · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump · <kbd>C</kbd> crouch<br>Drag to orbit · scroll to zoom</div></div>
+<p id="loading">Loading characters…</p><p id="failure" role="alert" hidden></p>
+<div class="dock" role="group" aria-label="Motion"><div id="motion-chips"></div><span class="sep"></span><select id="motion" aria-label="All motions"><option value="">Free roam</option></select><span class="sep end"></span><span class="state" id="motion-status" role="status">Idle</span></div>
+<div class="touch"><div class="direction" role="group" aria-label="Movement"><button data-key="KeyW" aria-label="Move forward">W</button><button data-key="KeyA" aria-label="Move left">A</button><button data-key="KeyS" aria-label="Move backward">S</button><button data-key="KeyD" aria-label="Move right">D</button></div><div><button data-key="ShiftLeft">Run</button> <button data-key="Space">Jump</button></div></div></div>
+
+<aside id="outfit" aria-label="Outfit" data-off>
+<div class="fit-head"><h2>Outfit<output id="wear-status" aria-live="polite"></output></h2><button id="wardrobe-clear" type="button" disabled>Clear all</button></div>
+<div id="slots"></div>
+</aside>
+</main><script type="application/octet-stream" data-model-family="male">MALE_ASSET</script><script type="application/octet-stream" data-model-family="female">FEMALE_ASSET</script><script type="application/octet-stream" id="hair-library">HAIR_ASSET</script>WARDROBE_ASSETS<script type="application/json" id="looks">LOOKS_JSON</script><script>VENDOR_HERE</script><script>GAME_HERE</script></body></html>
